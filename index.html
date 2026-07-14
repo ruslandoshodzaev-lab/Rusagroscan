@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2E4023">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>РусАгроСкан — диагностика растений</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F2EDE0;
+    --paper-dark:#E8E0CC;
+    --ink:#211F19;
+    --ink-soft:#5B5745;
+    --vine:#2E4023;
+    --vine-light:#4B6636;
+    --leaf:#7C9A56;
+    --clay:#B0703F;
+    --amber:#C98A32;
+    --blight:#A6483A;
+    --line:#C9C0A6;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #3a4d2b 0%, var(--vine) 55%),
+      var(--vine);
+    min-height:100vh;
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+    padding:0;
+  }
+  .app{
+    width:100%;
+    max-width:480px;
+    min-height:100vh;
+    background:var(--paper);
+    position:relative;
+    box-shadow:0 0 60px rgba(0,0,0,.35);
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    padding:22px 20px 16px;
+    border-bottom:2px solid var(--ink);
+    background:
+      repeating-linear-gradient(135deg, rgba(0,0,0,0.025) 0 2px, transparent 2px 8px),
+      var(--paper);
+    position:relative;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--vine-light);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:6px;
+  }
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--leaf);display:inline-block;margin-right:6px;box-shadow:0 0 0 3px rgba(124,154,86,.25);}
+  .title-row{display:flex;justify-content:space-between;align-items:flex-start;}
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:clamp(21px, 6.5vw, 27px);
+    line-height:1.08;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  h1 em{font-style:italic;color:var(--clay);font-weight:500;}
+  .sub{
+    font-size:13.5px;
+    color:var(--ink-soft);
+    margin-top:6px;
+    max-width:38ch;
+  }
+  .gear-btn{
+    width:36px;height:36px;border-radius:50%;
+    background:transparent;border:1.5px solid var(--line);
+    font-size:16px;cursor:pointer;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--ink-soft);
+  }
+
+  main{flex:1;padding:20px;display:flex;flex-direction:column;gap:18px;}
+
+  .scanner{
+    background:
+      radial-gradient(circle at 50% 40%, #2a2a24 0%, #16150f 75%);
+    border-radius:var(--radius);
+    overflow:hidden;
+    position:relative;
+    aspect-ratio: 3/4;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .preview-img{width:100%;height:100%;object-fit:cover;display:block;}
+  .scan-frame{position:absolute;inset:16px;pointer-events:none;}
+  .corner{position:absolute;width:22px;height:22px;border:2.5px solid #EFE7CE;opacity:.55;}
+  .corner.tl{top:0;left:0;border-right:none;border-bottom:none;border-radius:6px 0 0 0;}
+  .corner.tr{top:0;right:0;border-left:none;border-bottom:none;border-radius:0 6px 0 0;}
+  .corner.bl{bottom:0;left:0;border-right:none;border-top:none;border-radius:0 0 0 6px;}
+  .corner.br{bottom:0;right:0;border-left:none;border-top:none;border-radius:0 0 6px 0;}
+
+  .scan-line{
+    position:absolute;left:16px;right:16px;height:2px;top:16px;
+    background:linear-gradient(90deg, transparent, #A9CE7B, transparent);
+    box-shadow:0 0 10px 2px rgba(169,206,123,.7);
+    animation:sweep 2.2s ease-in-out infinite;
+    display:none;
+  }
+  .scanning .scan-line{display:block;}
+  @keyframes sweep{
+    0%{top:16px;opacity:0;}
+    10%{opacity:1;}
+    50%{top:calc(100% - 20px);opacity:1;}
+    90%{opacity:1;}
+    100%{top:calc(100% - 20px);opacity:0;}
+  }
+
+  .cam-empty{color:#B7AF98;text-align:center;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .cam-empty .glyph{font-size:40px;opacity:.7;}
+  .cam-empty .txt{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.6;letter-spacing:.02em;max-width:26ch;}
+
+  .cam-btn-row{display:flex;gap:12px;flex-direction:column;align-items:center;width:100%;padding:0 26px;}
+  .cam-main-btn{
+    width:100%;background:#F2EDE0;color:var(--ink);border:none;border-radius:12px;
+    padding:14px 16px;font-family:'Inter',sans-serif;font-weight:700;font-size:14.5px;
+    display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;
+  }
+  .cam-main-btn.secondary{background:transparent;color:#EFE7CE;border:1.5px solid rgba(239,231,206,.4);font-weight:600;}
+  .cam-main-btn:active{transform:scale(.98);}
+
+  .preview-overlay-controls{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:12px;padding:0 16px;}
+  .oval-btn{
+    background:rgba(20,18,12,.55);backdrop-filter:blur(4px);color:#F2EDE0;
+    border:1px solid rgba(255,255,255,.25);border-radius:30px;padding:10px 18px;
+    font-family:'Inter',sans-serif;font-weight:600;font-size:13.5px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;
+  }
+
+  input[type=file]{display:none;}
+
+  .btn{
+    font-family:'Inter',sans-serif;font-weight:600;font-size:14.5px;padding:13px 18px;
+    border-radius:10px;border:none;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  }
+  .btn-primary{background:var(--vine);color:var(--paper);}
+  .btn-primary:disabled{opacity:.5;cursor:not-allowed;}
+
+  .ticket{
+    background:#FBF8EF;border:1.5px solid var(--ink);border-radius:10px;
+    position:relative;padding:20px 18px 18px;
+    animation:rise .45s cubic-bezier(.2,.8,.25,1);
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+  .ticket-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px dashed var(--line);padding-bottom:12px;margin-bottom:14px;gap:10px;}
+  .ticket-label{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);}
+  .culture{font-family:'Fraunces',serif;font-weight:600;font-size:20px;margin-top:3px;}
+  .stamp{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.06em;
+    border:2px solid var(--blight);color:var(--blight);padding:5px 9px;border-radius:6px;
+    transform:rotate(3deg);white-space:nowrap;text-transform:uppercase;flex-shrink:0;
+  }
+  .stamp.ok{border-color:var(--leaf);color:var(--vine-light);}
+  .stamp.warn{border-color:var(--amber);color:var(--amber);}
+  .diagnosis-name{font-family:'Fraunces',serif;font-style:italic;font-weight:600;font-size:22px;color:var(--ink);margin:2px 0 4px;}
+  .confidence{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--ink-soft);margin-bottom:14px;}
+  .confidence-bar{height:5px;background:var(--paper-dark);border-radius:3px;overflow:hidden;margin-top:5px;}
+  .confidence-fill{height:100%;background:var(--clay);border-radius:3px;}
+  .section-title{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--vine-light);margin:16px 0 8px;}
+  .symptoms{font-size:14px;line-height:1.55;color:var(--ink);}
+  ol.actions{margin:0;padding-left:20px;}
+  ol.actions li{font-size:14px;line-height:1.6;margin-bottom:7px;}
+  ol.actions li::marker{font-family:'JetBrains Mono',monospace;color:var(--clay);font-weight:700;}
+  .note{margin-top:16px;padding-top:12px;border-top:1.5px dashed var(--line);font-size:11.5px;color:var(--ink-soft);line-height:1.5;}
+
+  .loading{display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 10px;color:var(--ink-soft);font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+  .spinner{width:26px;height:26px;border-radius:50%;border:3px solid var(--paper-dark);border-top-color:var(--clay);animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .error-box{background:#F7E3DE;border:1.5px solid var(--blight);border-radius:10px;padding:14px 16px;font-size:13.5px;color:#7A2E22;display:flex;flex-direction:column;gap:10px;}
+  .error-box button{align-self:flex-start;background:var(--blight);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-family:'Inter',sans-serif;font-weight:600;font-size:12.5px;cursor:pointer;}
+
+  .history-title{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);margin:2px 0 2px;}
+  .hist-list{display:flex;flex-direction:column;gap:8px;}
+  .hist-item{display:flex;align-items:center;gap:10px;background:var(--paper-dark);border-radius:9px;padding:8px 10px;}
+  .hist-item img{width:42px;height:42px;object-fit:cover;border-radius:6px;flex-shrink:0;}
+  .hist-item .ht{font-size:12.5px;font-weight:600;}
+  .hist-item .hd{font-size:10.5px;color:var(--ink-soft);font-family:'JetBrains Mono',monospace;}
+
+  footer{text-align:center;padding:14px 20px 26px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--ink-soft);letter-spacing:.05em;}
+  .author-credit{margin-top:8px;font-weight:700;letter-spacing:.08em;color:var(--vine-light);text-transform:uppercase;font-size:9.5px;}
+  .modal-credit{margin-top:16px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--ink-soft);letter-spacing:.05em;}
+
+  /* settings modal */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(20,18,12,.55);
+    display:none;align-items:flex-end;justify-content:center;z-index:50;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal{
+    background:var(--paper);width:100%;max-width:480px;border-radius:18px 18px 0 0;
+    padding:22px 20px 28px;border-top:2px solid var(--ink);
+  }
+  .modal h2{font-family:'Fraunces',serif;font-size:20px;margin:0 0 6px;}
+  .modal p{font-size:13px;color:var(--ink-soft);line-height:1.55;margin:0 0 14px;}
+  .modal input[type=password], .modal input[type=text]{
+    width:100%;padding:12px 13px;border-radius:9px;border:1.5px solid var(--line);
+    font-family:'JetBrains Mono',monospace;font-size:13px;background:#fff;margin-bottom:12px;
+  }
+  .modal-btns{display:flex;gap:10px;}
+  .modal-btns .btn-ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink);}
+  .modal a{color:var(--vine-light);}
+  .key-status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--vine-light);margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+  .provider-block{margin-bottom:16px;padding-bottom:14px;border-bottom:1px dashed var(--line);}
+  .provider-block:last-of-type{border-bottom:none;}
+  .provider-label{font-weight:700;font-size:13.5px;margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+  .badge{font-family:'JetBrains Mono',monospace;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:20px;font-weight:700;}
+  .badge.free{background:#DCE8C8;color:var(--vine-light);}
+  .badge.paid{background:#F0DFCB;color:var(--clay);}
+  .hint{font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;line-height:1.5;}
+  .hint a{color:var(--vine-light);}
+  .key-status .dot{width:6px;height:6px;border-radius:50%;background:var(--leaf);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="eyebrow">
+      <span><span class="dot"></span>ПОЛЕВОЙ АНАЛИЗ №<span id="scanCount">000</span></span>
+      <span id="dateStamp"></span>
+    </div>
+    <div class="title-row">
+      <div>
+        <h1>РусАгро<em>Скан</em></h1>
+        <p class="sub">Сфотографируйте лист или проблемный участок растения — определим болезнь или нехватку элементов.</p>
+      </div>
+      <button class="gear-btn" id="settingsBtn" title="Настройки">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="scanner" id="scanner">
+      <img id="previewImg" class="preview-img" style="display:none;">
+
+      <div class="cam-empty" id="camEmpty">
+        <div class="glyph">🌿</div>
+        <div class="txt">Снимок ещё не сделан.<br>Нажмите кнопку ниже, чтобы открыть камеру телефона.</div>
+        <div class="cam-btn-row">
+          <label class="cam-main-btn" for="cameraInput">📷&nbsp; Сделать фото</label>
+          <label class="cam-main-btn secondary" for="galleryInput">🖼&nbsp; Выбрать из галереи</label>
+        </div>
+      </div>
+
+      <div class="scan-frame">
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+      </div>
+      <div class="scan-line" id="scanLine"></div>
+
+      <div class="preview-overlay-controls" id="previewOverlay" style="display:none;">
+        <button class="oval-btn" id="retakeBtn">↺ Переснять</button>
+      </div>
+    </div>
+
+    <input type="file" id="cameraInput" accept="image/*" capture="environment">
+    <input type="file" id="galleryInput" accept="image/*">
+
+    <button class="btn btn-primary" id="diagnoseBtn" style="display:none;">Определить проблему</button>
+
+    <div id="resultArea"></div>
+
+    <div id="historyArea"></div>
+  </main>
+
+  <footer>
+    РусАгроСкан анализирует изображение с помощью ИИ · это предварительное заключение, не заменяет очную консультацию агронома
+    <div class="author-credit">Разработчик — Руслан Д.</div>
+  </footer>
+</div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2>Настройки</h2>
+    <p>Ключи хранятся только в этом браузере/телефоне и отправляются напрямую в сервис соответствующего провайдера — никуда больше.</p>
+
+    <div class="provider-block">
+      <div class="provider-label">Google Gemini <span class="badge free">бесплатно</span></div>
+      <div id="geminiStatusRow"></div>
+      <input type="password" id="geminiKeyInput" placeholder="AIza...">
+      <p class="hint">Обязателен — на нём строится итоговое заключение. Получить: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+    </div>
+
+    <div class="provider-block">
+      <div class="provider-label">OpenRouter <span class="badge free">бесплатно</span></div>
+      <div id="openaiStatusRow"></div>
+      <input type="password" id="openaiKeyInput" placeholder="sk-or-v1-...">
+      <p class="hint">Второе бесплатное мнение (без банковской карты). Получить: <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a></p>
+    </div>
+
+    <div class="provider-block">
+      <div class="provider-label">Anthropic Claude <span class="badge paid">платно</span></div>
+      <div id="anthropicStatusRow"></div>
+      <input type="password" id="anthropicKeyInput" placeholder="sk-ant-...">
+      <p class="hint">Необязательно. Получить: <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn btn-ghost" id="cancelSettingsBtn">Закрыть</button>
+      <button class="btn btn-primary" id="saveKeyBtn">Сохранить</button>
+    </div>
+    <div class="modal-credit">РусАгроСкан · разработчик — Руслан Д.</div>
+  </div>
+</div>
+
+<script>
+const previewImg = document.getElementById('previewImg');
+const camEmpty = document.getElementById('camEmpty');
+const scanner = document.getElementById('scanner');
+const previewOverlay = document.getElementById('previewOverlay');
+const retakeBtn = document.getElementById('retakeBtn');
+const diagnoseBtn = document.getElementById('diagnoseBtn');
+const cameraInput = document.getElementById('cameraInput');
+const galleryInput = document.getElementById('galleryInput');
+const resultArea = document.getElementById('resultArea');
+const historyArea = document.getElementById('historyArea');
+const scanCountEl = document.getElementById('scanCount');
+const dateStampEl = document.getElementById('dateStamp');
+
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsModal = document.getElementById('settingsModal');
+const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+const saveKeyBtn = document.getElementById('saveKeyBtn');
+
+const PROVIDERS = {
+  gemini:   { storageKey: 'agroscan_gemini_key',    input: null, statusRow: null },
+  openai:   { storageKey: 'agroscan_openai_key',    input: null, statusRow: null },
+  anthropic:{ storageKey: 'agroscan_anthropic_key', input: null, statusRow: null }
+};
+PROVIDERS.gemini.input = document.getElementById('geminiKeyInput');
+PROVIDERS.gemini.statusRow = document.getElementById('geminiStatusRow');
+PROVIDERS.openai.input = document.getElementById('openaiKeyInput');
+PROVIDERS.openai.statusRow = document.getElementById('openaiStatusRow');
+PROVIDERS.anthropic.input = document.getElementById('anthropicKeyInput');
+PROVIDERS.anthropic.statusRow = document.getElementById('anthropicStatusRow');
+
+const HISTORY_KEY = 'agroscan_history';
+let capturedDataUrl = null;
+
+dateStampEl.textContent = new Date().toLocaleDateString('ru-RU', {day:'2-digit',month:'2-digit',year:'numeric'});
+
+/* ---------- service worker ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  });
+}
+
+/* ---------- settings / api keys (multi-provider) ---------- */
+function getKey(name){ return localStorage.getItem(PROVIDERS[name].storageKey) || ''; }
+function setKey(name, v){ localStorage.setItem(PROVIDERS[name].storageKey, v); }
+function clearKey(name){ localStorage.removeItem(PROVIDERS[name].storageKey); }
+
+function refreshKeyStatus(){
+  Object.keys(PROVIDERS).forEach((name)=>{
+    const key = getKey(name);
+    const row = PROVIDERS[name].statusRow;
+    if(key){
+      row.innerHTML = `<div class="key-status"><span class="dot"></span>сохранён (••••${escapeHtml(key.slice(-4))}) &nbsp;·&nbsp; <a href="#" data-remove="${name}">удалить</a></div>`;
+      row.querySelector('[data-remove]').addEventListener('click', (e)=>{
+        e.preventDefault();
+        clearKey(name);
+        PROVIDERS[name].input.value = '';
+        refreshKeyStatus();
+      });
+    } else {
+      row.innerHTML = `<div class="key-status" style="color:var(--ink-soft);"><span class="dot" style="background:var(--line);"></span>не задан</div>`;
+    }
+  });
+}
+
+function openSettings(){ refreshKeyStatus(); settingsModal.classList.add('open'); }
+function closeSettings(){ settingsModal.classList.remove('open'); }
+
+settingsBtn.addEventListener('click', openSettings);
+cancelSettingsBtn.addEventListener('click', closeSettings);
+settingsModal.addEventListener('click', (e)=>{ if(e.target === settingsModal) closeSettings(); });
+saveKeyBtn.addEventListener('click', ()=>{
+  Object.keys(PROVIDERS).forEach((name)=>{
+    const v = PROVIDERS[name].input.value.trim();
+    if(v){ setKey(name, v); PROVIDERS[name].input.value = ''; }
+  });
+  refreshKeyStatus();
+  closeSettings();
+});
+
+if(!getKey('gemini')){ setTimeout(openSettings, 400); }
+
+/* ---------- camera ---------- */
+function handleFile(file){
+  if(!file) return;
+  if(!file.type || !file.type.startsWith('image/')){
+    showError('Это не похоже на изображение. Выберите файл фото.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ()=> showPreview(reader.result);
+  reader.onerror = ()=> showError('Не удалось прочитать файл. Попробуйте ещё раз.');
+  reader.readAsDataURL(file);
+}
+
+cameraInput.addEventListener('change', (e)=>{ handleFile(e.target.files[0]); cameraInput.value=''; });
+galleryInput.addEventListener('change', (e)=>{ handleFile(e.target.files[0]); galleryInput.value=''; });
+
+function showPreview(dataUrl){
+  capturedDataUrl = dataUrl;
+  previewImg.src = dataUrl;
+  previewImg.style.display = 'block';
+  camEmpty.style.display = 'none';
+  previewOverlay.style.display = 'flex';
+  diagnoseBtn.style.display = 'flex';
+  resultArea.innerHTML = '';
+}
+
+function resetToEmpty(){
+  capturedDataUrl = null;
+  previewImg.style.display = 'none';
+  camEmpty.style.display = 'flex';
+  previewOverlay.style.display = 'none';
+  diagnoseBtn.style.display = 'none';
+  resultArea.innerHTML = '';
+}
+
+retakeBtn.addEventListener('click', resetToEmpty);
+diagnoseBtn.addEventListener('click', runDiagnosis);
+
+/* ---------- diagnosis ---------- */
+const DIAGNOSIS_SYSTEM_PROMPT = `Ты опытный агроном-фитопатолог. Проанализируй фото растения и определи наиболее вероятную болезнь, вредителя или дефицит макро/микроэлементов.
+Отвечай ТОЛЬКО валидным JSON, без markdown-разметки, без пояснений вокруг, строго в такой схеме:
+{
+  "culture": "название культуры на русском (или \\"не удалось определить\\")",
+  "status": "ok" | "warn" | "problem",
+  "diagnosis": "краткое название проблемы на русском, например 'Дефицит калия' или 'Признаков проблем не обнаружено'",
+  "confidence": число от 0 до 100,
+  "symptoms": "описание видимых на фото симптомов, 1-2 предложения на русском",
+  "actions": ["конкретная рекомендация 1", "рекомендация 2", "рекомендация 3"]
+}
+Если растение выглядит здоровым, укажи status "ok". Если не уверен на 100%, снижай confidence и предлагай наиболее вероятный вариант. Пиши по-русски, по-агрономически конкретно.
+Если на фото вообще не растение — верни culture "не удалось определить", status "warn", diagnosis "На фото не удалось распознать растение", confidence низкий, symptoms поясни это, actions предложи переснять более крупным планом.`;
+
+function extractJson(rawText){
+  if(!rawText) throw new Error('empty response');
+  let clean = rawText.replace(/```json|```/g,'').trim();
+  try{ return JSON.parse(clean); }
+  catch(e){
+    const match = clean.match(/\{[\s\S]*\}/);
+    if(match) return JSON.parse(match[0]);
+    throw e;
+  }
+}
+
+async function callGeminiVision(apiKey, base64, mediaType){
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const response = await fetch(url, {
+    method:"POST",
+    headers:{ "content-type":"application/json" },
+    body: JSON.stringify({
+      system_instruction:{ parts:[{ text: DIAGNOSIS_SYSTEM_PROMPT }] },
+      contents:[{ role:"user", parts:[
+        { inline_data:{ mime_type:mediaType, data:base64 } },
+        { text:"Определи болезнь или дефицит элементов на этом фото растения." }
+      ]}],
+      generationConfig:{ responseMimeType:"application/json" }
+    })
+  });
+  if(!response.ok) throw new Error('gemini http ' + response.status);
+  const data = await response.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('') || '';
+  return extractJson(rawText);
+}
+
+async function callGeminiText(apiKey, promptText){
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const response = await fetch(url, {
+    method:"POST",
+    headers:{ "content-type":"application/json" },
+    body: JSON.stringify({
+      contents:[{ role:"user", parts:[{ text: promptText }] }],
+      generationConfig:{ responseMimeType:"application/json" }
+    })
+  });
+  if(!response.ok) throw new Error('gemini http ' + response.status);
+  const data = await response.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('') || '';
+  return extractJson(rawText);
+}
+
+async function callOpenAIVision(apiKey, base64, mediaType){
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method:"POST",
+    headers:{
+      "content-type":"application/json",
+      "authorization":"Bearer " + apiKey,
+      "HTTP-Referer":"https://agroscan.local",
+      "X-Title":"PoleZor"
+    },
+    body: JSON.stringify({
+      model:"google/gemma-4-31b-it:free",
+      messages:[
+        { role:"system", content: DIAGNOSIS_SYSTEM_PROMPT },
+        { role:"user", content:[
+          { type:"text", text:"Определи болезнь или дефицит элементов на этом фото растения." },
+          { type:"image_url", image_url:{ url:`data:${mediaType};base64,${base64}` } }
+        ]}
+      ]
+    })
+  });
+  if(!response.ok) throw new Error('openrouter http ' + response.status);
+  const data = await response.json();
+  const rawText = data?.choices?.[0]?.message?.content || '';
+  return extractJson(rawText);
+}
+
+async function callAnthropicVision(apiKey, base64, mediaType){
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{
+      "content-type":"application/json",
+      "x-api-key": apiKey,
+      "anthropic-version":"2023-06-01",
+      "anthropic-dangerous-direct-browser-access":"true"
+    },
+    body: JSON.stringify({
+      model:"claude-sonnet-5",
+      max_tokens:1000,
+      system: DIAGNOSIS_SYSTEM_PROMPT,
+      messages:[{ role:"user", content:[
+        { type:"image", source:{ type:"base64", media_type:mediaType, data:base64 } },
+        { type:"text", text:"Определи болезнь или дефицит элементов на этом фото растения." }
+      ]}]
+    })
+  });
+  if(!response.ok) throw new Error('anthropic http ' + response.status);
+  const data = await response.json();
+  const textBlock = (data.content||[]).find(b=>b.type==='text');
+  return extractJson(textBlock && textBlock.text);
+}
+
+async function synthesizeConsensus(geminiKey, opinions){
+  // opinions: [{source:'Gemini', data:{...}}, ...]
+  const opinionsText = opinions.map(o => `Мнение ${o.source}:\n${JSON.stringify(o.data)}`).join('\n\n');
+  const prompt = `Ниже — несколько независимых заключений разных ИИ-агрономов по одному и тому же фото растения.
+${opinionsText}
+
+Сведи их в одно согласованное заключение. Если мнения расходятся, выбери наиболее правдоподобный вариант и слегка понизь confidence, отразив расхождение в symptoms. Объедини лучшие рекомендации в actions (не более 4, без повторов).
+Ответь ТОЛЬКО валидным JSON в той же схеме:
+{"culture":"...", "status":"ok"|"warn"|"problem", "diagnosis":"...", "confidence":число 0-100, "symptoms":"...", "actions":["...","..."]}`;
+  return await callGeminiText(geminiKey, prompt);
+}
+
+async function runDiagnosis(){
+  if(!capturedDataUrl) return;
+
+  const geminiKey = getKey('gemini');
+  const openaiKey = getKey('openai');
+  const anthropicKey = getKey('anthropic');
+  if(!geminiKey){ openSettings(); return; }
+
+  diagnoseBtn.disabled = true;
+  scanner.classList.add('scanning');
+  resultArea.innerHTML = `<div class="loading"><div class="spinner"></div><div>анализируем изображение…</div></div>`;
+
+  let base64, mediaType;
+  try{
+    base64 = capturedDataUrl.split(',')[1];
+    mediaType = capturedDataUrl.substring(5, capturedDataUrl.indexOf(';'));
+    if(!base64 || !mediaType) throw new Error('bad image data');
+  }catch(e){
+    showError('Проблема с форматом фото. Попробуйте переснять.');
+    scanner.classList.remove('scanning');
+    diagnoseBtn.disabled = false;
+    return;
+  }
+
+  const calls = [ { source:'Gemini', promise: callGeminiVision(geminiKey, base64, mediaType) } ];
+  if(openaiKey) calls.push({ source:'OpenRouter', promise: callOpenAIVision(openaiKey, base64, mediaType) });
+  if(anthropicKey) calls.push({ source:'Claude', promise: callAnthropicVision(anthropicKey, base64, mediaType) });
+
+  try{
+    const settled = await Promise.allSettled(calls.map(c => c.promise));
+    const opinions = [];
+    settled.forEach((res, i) => {
+      if(res.status === 'fulfilled' && res.value) opinions.push({ source: calls[i].source, data: res.value });
+      else console.error(calls[i].source + ' failed:', res.reason);
+    });
+
+    if(opinions.length === 0){
+      throw new Error('all providers failed');
+    }
+
+    let finalResult, sourcesUsed;
+    if(opinions.length === 1){
+      finalResult = opinions[0].data;
+      sourcesUsed = [opinions[0].source];
+    } else {
+      finalResult = await synthesizeConsensus(geminiKey, opinions);
+      sourcesUsed = opinions.map(o => o.source);
+    }
+
+    renderResult(finalResult, sourcesUsed);
+    saveToHistory(finalResult, capturedDataUrl);
+  }catch(err){
+    console.error(err);
+    const msg = String(err && err.message || '');
+    if(msg.toLowerCase().includes('fetch')){
+      showError('Не удалось связаться с сервисом ИИ. Часто это значит, что ключ неверный или ещё не активен — проверьте его в настройках (⚙), либо повторите через минуту.');
+    } else if(msg === 'all providers failed'){
+      showError('Ни один из настроенных ИИ не смог распознать снимок. Проверьте ключи в настройках (⚙) и соединение.');
+    } else {
+      showError('Не получилось распознать снимок. Проверьте соединение и попробуйте ещё раз.');
+    }
+  }finally{
+    scanner.classList.remove('scanning');
+    diagnoseBtn.disabled = false;
+  }
+}
+
+function showError(message){
+  resultArea.innerHTML = `<div class="error-box"><div>${escapeHtml(message)}</div><button id="retryBtn">Повторить</button></div>`;
+  const retryBtn = document.getElementById('retryBtn');
+  if(retryBtn) retryBtn.addEventListener('click', runDiagnosis);
+}
+
+function statusStamp(status){
+  if(status==='ok') return {cls:'ok', text:'ЗДОРОВО'};
+  if(status==='warn') return {cls:'warn', text:'НАБЛЮДАТЬ'};
+  return {cls:'', text:'ПРОБЛЕМА'};
+}
+
+function renderResult(r, sourcesUsed){
+  const st = statusStamp(r.status);
+  const actionsHtml = (r.actions||[]).map(a=>`<li>${escapeHtml(a)}</li>`).join('');
+  const confidence = Number.isFinite(r.confidence) ? Math.max(0, Math.min(100, r.confidence)) : null;
+  const sources = sourcesUsed && sourcesUsed.length ? sourcesUsed : ['Gemini'];
+  const sourcesLabel = sources.length > 1
+    ? `Сведено из мнений: ${sources.join(', ')}.`
+    : `Источник: ${sources[0]}.`;
+  resultArea.innerHTML = `
+    <div class="ticket">
+      <div class="ticket-head">
+        <div>
+          <div class="ticket-label">Культура</div>
+          <div class="culture">${escapeHtml(r.culture || 'не определена')}</div>
+        </div>
+        <div class="stamp ${st.cls}">${st.text}</div>
+      </div>
+      <div class="ticket-label">Заключение</div>
+      <div class="diagnosis-name">${escapeHtml(r.diagnosis || '—')}</div>
+      <div class="confidence">
+        уверенность ${confidence !== null ? confidence + '%' : '—'}
+        <div class="confidence-bar"><div class="confidence-fill" style="width:${confidence||0}%"></div></div>
+      </div>
+      <div class="section-title">Симптомы на фото</div>
+      <div class="symptoms">${escapeHtml(r.symptoms || '—')}</div>
+      <div class="section-title">Что делать</div>
+      <ol class="actions">${actionsHtml || '<li>Дополнительных действий не требуется.</li>'}</ol>
+      <div class="note">${escapeHtml(sourcesLabel)} Заключение сформировано ИИ по одному снимку и носит предварительный характер. При серьёзных или прогрессирующих симптомах — проконсультируйтесь очно с агрономом.</div>
+    </div>
+  `;
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = (s === undefined || s === null) ? '' : String(s);
+  return d.innerHTML;
+}
+
+/* ---------- history (localStorage, since this app runs standalone) ---------- */
+function readHistory(){
+  try{ return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); }
+  catch(e){ return []; }
+}
+function writeHistory(list){
+  try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); }
+  catch(e){ console.error('history save error', e); }
+}
+
+function saveToHistory(result, imgDataUrl){
+  const list = readHistory();
+  list.unshift({
+    when: new Date().toISOString(),
+    culture: result.culture,
+    diagnosis: result.diagnosis,
+    status: result.status,
+    thumb: imgDataUrl
+  });
+  writeHistory(list.slice(0, 20));
+  renderHistory();
+}
+
+function renderHistory(){
+  const list = readHistory();
+  scanCountEl.textContent = String(list.length).padStart(3,'0');
+  if(list.length === 0){ historyArea.innerHTML=''; return; }
+  const items = list.slice(0,6).map(e=>{
+    const d = new Date(e.when);
+    const dstr = d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'}) + ' ' + d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="hist-item">
+      <img src="${e.thumb}">
+      <div>
+        <div class="ht">${escapeHtml(e.culture||'—')} · ${escapeHtml(e.diagnosis||'—')}</div>
+        <div class="hd">${dstr}</div>
+      </div>
+    </div>`;
+  }).join('');
+  historyArea.innerHTML = `<div class="history-title">Журнал снимков</div><div class="hist-list">${items}</div>`;
+}
+
+renderHistory();
+</script>
+</body>
+</html>
